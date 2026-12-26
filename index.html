@@ -95,17 +95,15 @@
       white-space: nowrap;
     }
 
-    /* Minimalist Hardware Control Strip */
+    /* Primary Field Action Strip: big [+1 BLOW] and [NEXT FT] buttons */
     .hw-controls {
       flex: 0 0 auto;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
       gap: 10px;
-      padding: 6px 16px 12px 16px;
+      padding: 8px 16px 12px 16px;
       background: #000000;
       z-index: 20;
-      flex-wrap: wrap;
       touch-action: manipulation;
     }
 
@@ -114,16 +112,19 @@
       -webkit-appearance: none;
       background: #000000;
       color: #E6F0F5;
-      border: 1px solid rgba(230, 240, 245, 0.42);
+      border: 1px solid rgba(230, 240, 245, 0.45);
       border-radius: 0;
-      height: 38px;
+      height: 58px;
       padding: 0 14px;
       font-family: inherit;
-      font-size: 12px;
-      line-height: 36px;
+      font-size: 13px;
+      line-height: 1;
       font-weight: 500;
       letter-spacing: 0.06em;
       font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
       outline: none;
       touch-action: manipulation;
@@ -155,21 +156,6 @@
     .hw-btn.primary-lap {
       border-color: #A5C9D8;
       color: #A5C9D8;
-      padding: 0 18px;
-    }
-
-    @media (max-width: 600px) {
-      .hw-controls {
-        gap: 8px;
-        padding: 6px 12px 10px 12px;
-      }
-      .hw-btn {
-        height: 42px;
-        line-height: 40px;
-        font-size: 12.5px;
-        padding: 0 12px;
-        flex: 1 1 auto;
-      }
     }
 
     .hw-btn.primary-lap:active {
@@ -177,8 +163,143 @@
       color: #000000;
     }
 
+    @media (max-width: 600px) {
+      .hw-controls {
+        gap: 8px;
+        padding: 8px 16px 10px 16px;
+      }
+      .hw-btn {
+        height: 66px;
+        font-size: 13.5px;
+      }
+    }
+
     .hidden-input {
       display: none;
+    }
+
+    /* OLED Hamburger Menu Drawer (pure black, 1px hairline border, zero radius) */
+    .hw-menu {
+      position: fixed;
+      left: 16px;
+      bottom: 48px;
+      width: min(260px, calc(100vw - 32px));
+      background: #000000;
+      border: 1px solid #A5C9D8;
+      border-radius: 0;
+      z-index: 40;
+      display: none;
+      flex-direction: column;
+      touch-action: manipulation;
+    }
+
+    .hw-menu.open {
+      display: flex;
+    }
+
+    .menu-header {
+      padding: 8px 10px;
+      font-size: 9px;
+      color: #A5C9D8;
+      letter-spacing: 0.08em;
+      border-bottom: 1px solid rgba(230, 240, 245, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .menu-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(230, 240, 245, 0.14);
+      font-size: 10px;
+      color: #E6F0F5;
+      gap: 8px;
+    }
+
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .step-btn {
+      appearance: none;
+      -webkit-appearance: none;
+      background: #000000;
+      color: #E6F0F5;
+      border: 1px solid rgba(230, 240, 245, 0.35);
+      border-radius: 0;
+      width: 30px;
+      height: 28px;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 1;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .step-btn:active {
+      background: #A5C9D8;
+      color: #000000;
+      border-color: #A5C9D8;
+    }
+
+    .step-val {
+      min-width: 44px;
+      text-align: center;
+      font-size: 11px;
+      color: #A5C9D8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .menu-action {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100%;
+      background: #000000;
+      color: #E6F0F5;
+      border: none;
+      border-bottom: 1px solid rgba(230, 240, 245, 0.14);
+      border-radius: 0;
+      height: 38px;
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .menu-action:last-child {
+      border-bottom: none;
+    }
+
+    .menu-action:hover,
+    .menu-action:active {
+      background: rgba(165, 201, 216, 0.18);
+      color: #E6F0F5;
+    }
+
+    .menu-action.active {
+      color: #A5C9D8;
+    }
+
+    .menu-action.danger {
+      color: #D94E1F;
+    }
+
+    .menu-tag {
+      font-size: 9px;
+      color: rgba(230, 240, 245, 0.48);
     }
 
     /* Solid Terminal Status Bar (26px height, 16px side margins) */
@@ -186,17 +307,31 @@
       flex: 0 0 auto;
       padding: 0 16px 14px 16px;
       background: #000000;
-      z-index: 20;
+      z-index: 30;
     }
 
     .status-bar {
+      width: 100%;
+      height: 26px;
+      background: #A5C9D8;
+      color: #000000;
+      display: flex;
+      align-items: stretch;
+      border-radius: 0;
+      touch-action: manipulation;
+    }
+
+    .status-bar.warn {
+      background: #D94E1F;
+      color: #000000;
+    }
+
+    .status-seg {
       appearance: none;
       -webkit-appearance: none;
       border: none;
       border-radius: 0;
-      width: 100%;
-      height: 26px;
-      background: #A5C9D8;
+      background: transparent;
       color: #000000;
       font-family: inherit;
       font-size: 11px;
@@ -204,10 +339,6 @@
       font-weight: 500;
       letter-spacing: 0.06em;
       font-variant-numeric: tabular-nums;
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      padding: 0 10px;
       cursor: pointer;
       outline: none;
       touch-action: manipulation;
@@ -215,15 +346,47 @@
       transition: background-color 80ms linear;
     }
 
-    .status-bar:hover,
-    .status-bar:active,
-    .status-bar.flash {
+    .status-seg:hover,
+    .status-seg:active,
+    .status-seg.flash {
       background: #E6F0F5;
     }
 
-    .status-bar.warn {
-      background: #D94E1F;
-      color: #000000;
+    .status-menu-btn {
+      flex: 0 0 auto;
+      width: 42px;
+      border-right: 1px solid rgba(0, 0, 0, 0.24);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .status-menu-btn.open {
+      background: #E6F0F5;
+    }
+
+    .hamburger-icon {
+      display: inline-flex;
+      flex-direction: column;
+      justify-content: space-between;
+      width: 13px;
+      height: 9px;
+    }
+
+    .hamburger-icon span {
+      display: block;
+      width: 100%;
+      height: 1.5px;
+      background: #000000;
+    }
+
+    .status-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      padding: 0 10px;
     }
 
     .status-meta-left {
@@ -253,8 +416,9 @@
       .status-meta-right {
         display: none;
       }
-      .status-bar {
+      .status-main {
         grid-template-columns: 1fr;
+        padding: 0 8px;
       }
     }
   </style>
@@ -273,27 +437,67 @@
       </div>
     </section>
 
-    <div id="hw-controls" class="hw-controls" role="toolbar" aria-label="Field inspection controls">
-      <button id="btn-mic" type="button" class="hw-btn">[MIC:OFF]</button>
-      <button id="btn-file" type="button" class="hw-btn">[FILE]</button>
-      <input id="file-input" type="file" accept="audio/*,.m4a,.wav,.mp3" class="hidden-input" />
+    <div id="hw-controls" class="hw-controls" role="toolbar" aria-label="Primary field controls">
       <button id="btn-strike" type="button" class="hw-btn">[+1 BLOW]</button>
       <button id="btn-next-ft" type="button" class="hw-btn primary-lap">[NEXT FT 16'→17']</button>
-      <button id="btn-csv" type="button" class="hw-btn">[CSV]</button>
-      <button id="btn-reset" type="button" class="hw-btn">[RST]</button>
     </div>
 
-    <footer class="status-bar-wrap">
-      <button
-        id="mode-toggle-bar"
-        type="button"
-        class="status-bar"
-        aria-label="Toggle between Acoustic Oscilloscope and Foot-by-Foot Log"
-      >
-        <span id="status-left" class="status-meta-left">M01:SCOPE</span>
-        <span id="status-text" class="status-center">deldot 605.3.8 · ready</span>
-        <span id="status-right" class="status-meta-right">[LOG]</span>
+    <input id="file-input" type="file" accept="audio/*,.m4a,.wav,.mp3" class="hidden-input" />
+
+    <aside id="hw-menu" class="hw-menu" aria-label="Instrument options menu" aria-hidden="true">
+      <div class="menu-header">
+        <span>SYS.OPTIONS</span>
+        <span>[ESC]</span>
+      </div>
+      <div class="menu-row">
+        <span>START FT</span>
+        <div class="stepper">
+          <button id="btn-ft-dec" type="button" class="step-btn" aria-label="Decrease starting foot">-</button>
+          <span id="val-start-ft" class="step-val">16 FT</span>
+          <button id="btn-ft-inc" type="button" class="step-btn" aria-label="Increase starting foot">+</button>
+        </div>
+      </div>
+      <button id="btn-mic" type="button" class="menu-action">
+        <span>LIVE MIC</span>
+        <span id="mic-state-tag" class="menu-tag">OFF</span>
       </button>
+      <button id="btn-file" type="button" class="menu-action">
+        <span>IMPORT AUDIO</span>
+        <span class="menu-tag">.M4A/.WAV</span>
+      </button>
+      <button id="btn-csv" type="button" class="menu-action">
+        <span>EXPORT CSV LOG</span>
+        <span class="menu-tag">IDR</span>
+      </button>
+      <button id="btn-reset" type="button" class="menu-action danger">
+        <span>RESET SESSION</span>
+        <span class="menu-tag">CLR</span>
+      </button>
+    </aside>
+
+    <footer class="status-bar-wrap">
+      <div id="status-bar-shell" class="status-bar" role="group" aria-label="Instrument status and navigation">
+        <button
+          id="btn-menu"
+          type="button"
+          class="status-seg status-menu-btn"
+          aria-label="Open options menu"
+          aria-expanded="false"
+          aria-controls="hw-menu"
+        >
+          <span class="hamburger-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+        </button>
+        <button
+          id="mode-toggle-bar"
+          type="button"
+          class="status-seg status-main"
+          aria-label="Toggle between Acoustic Oscilloscope and Foot-by-Foot Log"
+        >
+          <span id="status-left" class="status-meta-left">M01:SCOPE</span>
+          <span id="status-text" class="status-center">deldot 605.3.8 · ready</span>
+          <span id="status-right" class="status-meta-right">[LOG]</span>
+        </button>
+      </div>
     </footer>
   </main>
 
@@ -317,6 +521,12 @@
       const hudDepth = document.getElementById('hud-depth');
       const hudBpm = document.getElementById('hud-bpm');
 
+      const btnMenu = document.getElementById('btn-menu');
+      const hwMenu = document.getElementById('hw-menu');
+      const btnFtDec = document.getElementById('btn-ft-dec');
+      const btnFtInc = document.getElementById('btn-ft-inc');
+      const valStartFt = document.getElementById('val-start-ft');
+      const micStateTag = document.getElementById('mic-state-tag');
       const btnMic = document.getElementById('btn-mic');
       const btnFile = document.getElementById('btn-file');
       const fileInput = document.getElementById('file-input');
@@ -325,6 +535,7 @@
       const btnCsv = document.getElementById('btn-csv');
       const btnReset = document.getElementById('btn-reset');
 
+      const statusBarShell = document.getElementById('status-bar-shell');
       const statusBar = document.getElementById('mode-toggle-bar');
       const statusLeft = document.getElementById('status-left');
       const statusText = document.getElementById('status-text');
@@ -335,6 +546,8 @@
       // =======================================================================
       const state = {
         mode: 'scope', // 'scope' | 'log'
+        menuOpen: false,
+        startDepthFt: 16,
         depthFt: 16,
         footBlows: 0,
         totalBlows: 0,
@@ -436,15 +649,35 @@
         showNotice(`logged ${fromFt}'->${toFt}' · ${state.footLogs[state.footLogs.length - 1].blows} blows`, 2000);
       }
 
+      function setMenuOpen(open) {
+        state.menuOpen = open;
+        hwMenu.classList.toggle('open', open);
+        hwMenu.setAttribute('aria-hidden', open ? 'false' : 'true');
+        btnMenu.classList.toggle('open', open);
+        btnMenu.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+
+      function adjustStartDepth(delta) {
+        const next = Math.max(0, Math.min(300, state.startDepthFt + delta));
+        state.startDepthFt = next;
+        if (state.footLogs.length === 0) {
+          state.depthFt = next;
+        }
+        updateHUD();
+        showNotice(`start depth ${next} ft`, 1500);
+      }
+
       function updateHUD() {
         hudFootBlows.textContent = `${String(state.footBlows).padStart(3, '0')} BLOWS`;
         hudTotalBlows.textContent = `${String(state.totalBlows).padStart(4, '0')} TOTAL`;
         hudDepth.textContent = `DEPTH ${state.depthFt.toFixed(1)} FT`;
         hudBpm.textContent = `${state.bpm.toFixed(1)} BPM`;
         btnNextFt.textContent = `[NEXT FT ${state.depthFt}'→${state.depthFt + 1}']`;
+        valStartFt.textContent = `${state.startDepthFt} FT`;
+        micStateTag.textContent = state.micActive ? 'ON' : 'OFF';
 
         const isAlert = state.footBlows >= 120;
-        statusBar.classList.toggle('warn', isAlert);
+        statusBarShell.classList.toggle('warn', isAlert);
         hudSpec.textContent = isAlert ? 'ALERT >120 BPF' : 'DEL-605.3.8';
         hudSpec.style.color = isAlert ? COLOR_ORANGE : 'rgba(230, 240, 245, 0.55)';
 
@@ -478,7 +711,7 @@
             state.micStream = null;
           }
           btnMic.classList.remove('active');
-          btnMic.textContent = '[MIC:OFF]';
+          micStateTag.textContent = 'OFF';
           showNotice('mic disconnected');
           return;
         }
@@ -499,10 +732,10 @@
           state.micStream = stream;
           state.micActive = true;
           btnMic.classList.add('active');
-          btnMic.textContent = '[MIC:ON]';
+          micStateTag.textContent = 'ON';
           showNotice('mic live · listening');
         } catch (err) {
-          showNotice('mic denied · use [+1 BLOW] or [FILE]');
+          showNotice('mic denied · use [+1 BLOW] or FILE');
         }
       }
 
@@ -559,7 +792,7 @@
       }
 
       function resetSession() {
-        state.depthFt = 16;
+        state.depthFt = state.startDepthFt;
         state.footBlows = 0;
         state.totalBlows = 0;
         state.bpm = 0;
@@ -567,7 +800,8 @@
         state.footLogs = [];
         state.strikesVis = [];
         state.waveBuf.fill(0);
-        showNotice('session reset');
+        setMenuOpen(false);
+        showNotice(`reset to ${state.startDepthFt} ft`);
       }
 
       // =======================================================================
@@ -710,14 +944,26 @@
         updateHUD();
       }
 
-      btnMic.addEventListener('click', toggleMic);
-      btnFile.addEventListener('click', () => fileInput.click());
+      btnMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setMenuOpen(!state.menuOpen);
+      });
+      btnFtDec.addEventListener('click', () => adjustStartDepth(-1));
+      btnFtInc.addEventListener('click', () => adjustStartDepth(1));
+      btnMic.addEventListener('click', () => { toggleMic(); });
+      btnFile.addEventListener('click', () => { setMenuOpen(false); fileInput.click(); });
       fileInput.addEventListener('change', (e) => handleAudioFile(e.target.files[0]));
       btnStrike.addEventListener('click', () => recordStrike(0.78));
       btnNextFt.addEventListener('click', advanceFoot);
-      btnCsv.addEventListener('click', exportCSV);
+      btnCsv.addEventListener('click', () => { setMenuOpen(false); exportCSV(); });
       btnReset.addEventListener('click', resetSession);
-      statusBar.addEventListener('click', toggleMode);
+      statusBar.addEventListener('click', () => { setMenuOpen(false); toggleMode(); });
+
+      document.addEventListener('click', (e) => {
+        if (state.menuOpen && !hwMenu.contains(e.target) && !btnMenu.contains(e.target)) {
+          setMenuOpen(false);
+        }
+      });
 
       // Lock double-tap and iOS gesture zoom so rapid field taps never zoom the screen
       document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
@@ -726,7 +972,9 @@
       document.addEventListener('gestureend', (e) => e.preventDefault());
 
       window.addEventListener('keydown', (e) => {
-        if (e.code === 'Space' || e.code === 'Enter') {
+        if (e.key === 'Escape' && state.menuOpen) {
+          setMenuOpen(false);
+        } else if (e.code === 'Space' || e.code === 'Enter') {
           if (document.activeElement && document.activeElement.tagName === 'BUTTON') return;
           e.preventDefault();
           advanceFoot();

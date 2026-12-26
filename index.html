@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PILECOUNT.OLED // Acoustic Pile Driving &amp; Blow Counter</title>
+  <meta name="description" content="Embedded Scientific Instrument OLED redesign of PileCount: acoustic pile-driving blow counter, foot-by-foot depth tracker, DelDOT 605.3.8 compliance, and IDR log export." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Crect x='3' y='3' width='10' height='10' fill='none' stroke='%23A5C9D8' stroke-width='1'/%3E%3Ccircle cx='8' cy='8' r='2' fill='%23D94E1F'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      color: #E6F0F5;
+      font-family: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.06em;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .instrument-shell {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      background: #000000;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .viewport {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+      background: #000000;
+    }
+
+    #oled-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Perimeter HUD */
+    .hud-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-readout {
+      position: absolute;
+      font-size: 10px;
+      line-height: 1;
+      font-weight: 400;
+      color: #E6F0F5;
+      letter-spacing: 0.06em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .hud-tl { top: 16px; left: 16px; }
+    .hud-tr { top: 16px; right: 16px; text-align: right; }
+    .hud-bl { bottom: 12px; left: 16px; }
+    .hud-br { bottom: 12px; right: 16px; text-align: right; }
+
+    .hud-center-top {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      line-height: 1;
+      color: rgba(230, 240, 245, 0.55);
+      white-space: nowrap;
+    }
+
+    /* Minimalist Hardware Control Strip */
+    .hw-controls {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 16px 10px 16px;
+      background: #000000;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+
+    .hw-btn {
+      appearance: none;
+      -webkit-appearance: none;
+      background: #000000;
+      color: #E6F0F5;
+      border: 1px solid rgba(230, 240, 245, 0.25);
+      border-radius: 0;
+      height: 26px;
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 10px;
+      line-height: 24px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      outline: none;
+      transition: background-color 80ms linear, color 80ms linear, border-color 80ms linear;
+    }
+
+    .hw-btn:hover {
+      border-color: #A5C9D8;
+      color: #A5C9D8;
+    }
+
+    .hw-btn:active {
+      background: #E6F0F5;
+      color: #000000;
+    }
+
+    .hw-btn.active {
+      background: #A5C9D8;
+      color: #000000;
+      border-color: #A5C9D8;
+    }
+
+    .hw-btn.alert {
+      border-color: #D94E1F;
+      color: #D94E1F;
+    }
+
+    .hw-btn.primary-lap {
+      border-color: #A5C9D8;
+      color: #A5C9D8;
+    }
+
+    .hw-btn.primary-lap:active {
+      background: #A5C9D8;
+      color: #000000;
+    }
+
+    .hidden-input {
+      display: none;
+    }
+
+    /* Solid Terminal Status Bar (26px height, 16px side margins) */
+    .status-bar-wrap {
+      flex: 0 0 auto;
+      padding: 0 16px 14px 16px;
+      background: #000000;
+      z-index: 20;
+    }
+
+    .status-bar {
+      appearance: none;
+      -webkit-appearance: none;
+      border: none;
+      border-radius: 0;
+      width: 100%;
+      height: 26px;
+      background: #A5C9D8;
+      color: #000000;
+      font-family: inherit;
+      font-size: 11px;
+      line-height: 26px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      font-variant-numeric: tabular-nums;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      padding: 0 10px;
+      cursor: pointer;
+      outline: none;
+      transition: background-color 80ms linear;
+    }
+
+    .status-bar:hover,
+    .status-bar:active,
+    .status-bar.flash {
+      background: #E6F0F5;
+    }
+
+    .status-bar.warn {
+      background: #D94E1F;
+      color: #000000;
+    }
+
+    .status-meta-left {
+      justify-self: start;
+      font-size: 9px;
+      color: rgba(0, 0, 0, 0.65);
+    }
+
+    .status-center {
+      justify-self: center;
+      font-size: 11px;
+      color: #000000;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .status-meta-right {
+      justify-self: end;
+      font-size: 9px;
+      color: rgba(0, 0, 0, 0.65);
+    }
+
+    @media (max-width: 480px) {
+      .status-meta-left,
+      .status-meta-right {
+        display: none;
+      }
+      .status-bar {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="instrument-shell" aria-label="PILECOUNT OLED Acoustic Pile Driving Instrument">
+    <section class="viewport">
+      <canvas id="oled-canvas" aria-label="Acoustic oscilloscope and foot-by-foot log canvas"></canvas>
+
+      <div class="hud-layer" aria-live="off">
+        <div id="hud-foot-blows" class="hud-readout hud-tl">000 BLOWS</div>
+        <div id="hud-total-blows" class="hud-readout hud-tr">0000 TOTAL</div>
+        <div id="hud-spec" class="hud-center-top">DEL-605.3.8</div>
+        <div id="hud-depth" class="hud-readout hud-bl">DEPTH 16.0 FT</div>
+        <div id="hud-bpm" class="hud-readout hud-br">00.0 BPM</div>
+      </div>
+    </section>
+
+    <div id="hw-controls" class="hw-controls" role="toolbar" aria-label="Field inspection controls">
+      <button id="btn-mic" type="button" class="hw-btn">[MIC:OFF]</button>
+      <button id="btn-file" type="button" class="hw-btn">[FILE]</button>
+      <input id="file-input" type="file" accept="audio/*,.m4a,.wav,.mp3" class="hidden-input" />
+      <button id="btn-strike" type="button" class="hw-btn">[+1 BLOW]</button>
+      <button id="btn-next-ft" type="button" class="hw-btn primary-lap">[NEXT FT 16'→17']</button>
+      <button id="btn-csv" type="button" class="hw-btn">[CSV]</button>
+      <button id="btn-reset" type="button" class="hw-btn">[RST]</button>
+    </div>
+
+    <footer class="status-bar-wrap">
+      <button
+        id="mode-toggle-bar"
+        type="button"
+        class="status-bar"
+        aria-label="Toggle between Acoustic Oscilloscope and Foot-by-Foot Log"
+      >
+        <span id="status-left" class="status-meta-left">M01:SCOPE</span>
+        <span id="status-text" class="status-center">deldot 605.3.8 · ready</span>
+        <span id="status-right" class="status-meta-right">[LOG]</span>
+      </button>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const COLOR_BG = '#000000';
+      const COLOR_PRIMARY = '#E6F0F5';
+      const COLOR_GRID = 'rgba(230, 240, 245, 0.25)';
+      const COLOR_ICE = '#A5C9D8';
+      const COLOR_SLATE = '#415A66';
+      const COLOR_ORANGE = '#D94E1F';
+      const MONO_FONT = "'JetBrains Mono', 'IBM Plex Mono', ui-monospace, monospace";
+
+      const canvas = document.getElementById('oled-canvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const hudFootBlows = document.getElementById('hud-foot-blows');
+      const hudTotalBlows = document.getElementById('hud-total-blows');
+      const hudSpec = document.getElementById('hud-spec');
+      const hudDepth = document.getElementById('hud-depth');
+      const hudBpm = document.getElementById('hud-bpm');
+
+      const btnMic = document.getElementById('btn-mic');
+      const btnFile = document.getElementById('btn-file');
+      const fileInput = document.getElementById('file-input');
+      const btnStrike = document.getElementById('btn-strike');
+      const btnNextFt = document.getElementById('btn-next-ft');
+      const btnCsv = document.getElementById('btn-csv');
+      const btnReset = document.getElementById('btn-reset');
+
+      const statusBar = document.getElementById('mode-toggle-bar');
+      const statusLeft = document.getElementById('status-left');
+      const statusText = document.getElementById('status-text');
+      const statusRight = document.getElementById('status-right');
+
+      // =======================================================================
+      // INSTRUMENT STATE
+      // =======================================================================
+      const state = {
+        mode: 'scope', // 'scope' | 'log'
+        depthFt: 16,
+        footBlows: 0,
+        totalBlows: 0,
+        bpm: 0,
+        strikeTimes: [],
+        footLogs: [], // [{ fromFt, toFt, blows, maxBpm, alert }]
+        strikesVis: [], // [{ t, amp }]
+        waveBuf: new Float32Array(256),
+        threshold: 0.28,
+        micActive: false,
+        audioCtx: null,
+        analyser: null,
+        micStream: null,
+        lastStrikeTs: 0,
+        notice: '',
+        noticeTimer: null,
+      };
+
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let lastTs = performance.now();
+
+      function showNotice(msg, ms = 2200) {
+        state.notice = msg;
+        if (state.noticeTimer) clearTimeout(state.noticeTimer);
+        updateHUD();
+        if (ms > 0) {
+          state.noticeTimer = setTimeout(() => {
+            state.notice = '';
+            updateHUD();
+          }, ms);
+        }
+      }
+
+      function playLapChime() {
+        try {
+          const ac = state.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          if (ac.state === 'suspended') ac.resume();
+          const now = ac.currentTime;
+          const freqs = [523.25, 659.25]; // C5 -> E5
+          freqs.forEach((f, idx) => {
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, now + idx * 0.08);
+            gain.gain.setValueAtTime(0.08, now + idx * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.14);
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start(now + idx * 0.08);
+            osc.stop(now + idx * 0.08 + 0.15);
+          });
+        } catch (_) {}
+      }
+
+      function recordStrike(amp = 0.75) {
+        const now = performance.now();
+        state.footBlows += 1;
+        state.totalBlows += 1;
+        state.lastStrikeTs = now;
+        state.strikeTimes.push(now);
+        if (state.strikeTimes.length > 8) state.strikeTimes.shift();
+
+        if (state.strikeTimes.length >= 2) {
+          const span = (state.strikeTimes[state.strikeTimes.length - 1] - state.strikeTimes[0]) / 1000;
+          if (span > 0.1) {
+            state.bpm = ((state.strikeTimes.length - 1) / span) * 60;
+          }
+        }
+
+        state.strikesVis.push({ t: 1.0, amp });
+        if (state.strikesVis.length > 24) state.strikesVis.shift();
+
+        // Inject synthetic pulse into oscilloscope buffer when manual/file
+        if (!state.micActive) {
+          for (let i = 0; i < 24; i++) {
+            const env = Math.exp(-i * 0.18) * Math.sin(i * 1.15);
+            state.waveBuf[state.waveBuf.length - 24 + i] = env * amp;
+          }
+        }
+        updateHUD();
+      }
+
+      function advanceFoot() {
+        const fromFt = state.depthFt;
+        const toFt = fromFt + 1;
+        const alert = state.footBlows >= 120;
+        state.footLogs.push({
+          fromFt,
+          toFt,
+          blows: state.footBlows,
+          bpm: state.bpm,
+          alert,
+        });
+        state.depthFt = toFt;
+        state.footBlows = 0;
+        playLapChime();
+        showNotice(`logged ${fromFt}'->${toFt}' · ${state.footLogs[state.footLogs.length - 1].blows} blows`, 2000);
+      }
+
+      function updateHUD() {
+        hudFootBlows.textContent = `${String(state.footBlows).padStart(3, '0')} BLOWS`;
+        hudTotalBlows.textContent = `${String(state.totalBlows).padStart(4, '0')} TOTAL`;
+        hudDepth.textContent = `DEPTH ${state.depthFt.toFixed(1)} FT`;
+        hudBpm.textContent = `${state.bpm.toFixed(1)} BPM`;
+        btnNextFt.textContent = `[NEXT FT ${state.depthFt}'→${state.depthFt + 1}']`;
+
+        const isAlert = state.footBlows >= 120;
+        statusBar.classList.toggle('warn', isAlert);
+        hudSpec.textContent = isAlert ? 'ALERT >120 BPF' : 'DEL-605.3.8';
+        hudSpec.style.color = isAlert ? COLOR_ORANGE : 'rgba(230, 240, 245, 0.55)';
+
+        if (state.mode === 'scope') {
+          statusLeft.textContent = 'M01:SCOPE';
+          statusRight.textContent = '[LOG]';
+        } else {
+          statusLeft.textContent = 'M02:LOG';
+          statusRight.textContent = '[SCOPE]';
+        }
+
+        if (state.notice) {
+          statusText.textContent = state.notice;
+        } else if (isAlert) {
+          statusText.textContent = `deldot 605.3.8 · ${state.footBlows} bpf limit exceeded`;
+        } else if (state.micActive) {
+          statusText.textContent = `mic live · thr ${state.threshold.toFixed(2)} · ${state.footLogs.length} ft logged`;
+        } else {
+          statusText.textContent = `deldot 605.3.8 · ${state.footLogs.length} ft logged`;
+        }
+      }
+
+      // =======================================================================
+      // MICROPHONE & AUDIO FILE INGESTION (100% CLIENT-SIDE WEB AUDIO)
+      // =======================================================================
+      async function toggleMic() {
+        if (state.micActive) {
+          state.micActive = false;
+          if (state.micStream) {
+            state.micStream.getTracks().forEach((t) => t.stop());
+            state.micStream = null;
+          }
+          btnMic.classList.remove('active');
+          btnMic.textContent = '[MIC:OFF]';
+          showNotice('mic disconnected');
+          return;
+        }
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          });
+          const ac = state.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          if (ac.state === 'suspended') await ac.resume();
+          const src = ac.createMediaStreamSource(stream);
+          const analyser = ac.createAnalyser();
+          analyser.fftSize = 512;
+          src.connect(analyser);
+
+          state.audioCtx = ac;
+          state.analyser = analyser;
+          state.micStream = stream;
+          state.micActive = true;
+          btnMic.classList.add('active');
+          btnMic.textContent = '[MIC:ON]';
+          showNotice('mic live · listening');
+        } catch (err) {
+          showNotice('mic denied · use [+1 BLOW] or [FILE]');
+        }
+      }
+
+      async function handleAudioFile(file) {
+        if (!file) return;
+        showNotice(`decoding ${file.name.slice(0, 18)}...`, 0);
+        try {
+          const buf = await file.arrayBuffer();
+          const ac = state.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          state.audioCtx = ac;
+          const audioBuf = await ac.decodeAudioData(buf);
+          const ch = audioBuf.getChannelData(0);
+          const sr = audioBuf.sampleRate;
+          const minGap = Math.floor(sr * 0.35);
+          let lastIdx = -minGap;
+          let detected = 0;
+
+          for (let i = 0; i < ch.length; i++) {
+            const abs = Math.abs(ch[i]);
+            if (abs > 0.32 && i - lastIdx > minGap) {
+              detected++;
+              lastIdx = i;
+            }
+          }
+          for (let k = 0; k < detected; k++) {
+            state.footBlows += 1;
+            state.totalBlows += 1;
+          }
+          // Sample waveform preview
+          const step = Math.max(1, Math.floor(ch.length / state.waveBuf.length));
+          for (let i = 0; i < state.waveBuf.length; i++) {
+            state.waveBuf[i] = ch[Math.min(ch.length - 1, i * step)];
+          }
+          showNotice(`file: +${detected} blows detected`, 2800);
+        } catch (_) {
+          showNotice('audio decode failed');
+        }
+      }
+
+      function exportCSV() {
+        const rows = ['From_ft,To_ft,Blows,Alert_120BPF'];
+        state.footLogs.forEach((l) => {
+          rows.push(`${l.fromFt},${l.toFt},${l.blows},${l.alert ? 'YES' : 'NO'}`);
+        });
+        rows.push(`${state.depthFt},${state.depthFt + 1},${state.footBlows},${state.footBlows >= 120 ? 'YES' : 'NO'}`);
+        const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `pilecount_idr_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showNotice('exported csv log');
+      }
+
+      function resetSession() {
+        state.depthFt = 16;
+        state.footBlows = 0;
+        state.totalBlows = 0;
+        state.bpm = 0;
+        state.strikeTimes = [];
+        state.footLogs = [];
+        state.strikesVis = [];
+        state.waveBuf.fill(0);
+        showNotice('session reset');
+      }
+
+      // =======================================================================
+      // CANVAS RENDERERS (MODE 1: SCOPE, MODE 2: FOOT-BY-FOOT METABALL LOG)
+      // =======================================================================
+      function renderScope(dt) {
+        if (state.micActive && state.analyser) {
+          const tmp = new Float32Array(state.analyser.fftSize);
+          state.analyser.getFloatTimeDomainData(tmp);
+          let peak = 0;
+          for (let i = 0; i < state.waveBuf.length; i++) {
+            const v = tmp[i * 2] || 0;
+            state.waveBuf[i] = v;
+            if (Math.abs(v) > peak) peak = Math.abs(v);
+          }
+          const now = performance.now();
+          if (peak > state.threshold && now - state.lastStrikeTs > 350) {
+            recordStrike(Math.min(1, peak));
+          }
+        } else {
+          // Gentle decay of synthetic waveform
+          const decay = Math.pow(0.88, dt * 60);
+          for (let i = 0; i < state.waveBuf.length; i++) {
+            state.waveBuf[i] *= decay;
+          }
+        }
+
+        for (let i = state.strikesVis.length - 1; i >= 0; i--) {
+          state.strikesVis[i].t -= dt * 0.45;
+          if (state.strikesVis[i].t <= 0) state.strikesVis.splice(i, 1);
+        }
+
+        const padX = 24;
+        const cy = height * 0.5;
+        const ampH = Math.max(60, height * 0.28);
+
+        // Dotted reference grid
+        ctx.save();
+        ctx.strokeStyle = COLOR_GRID;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([1, 4]);
+        for (const frac of [-1, -0.5, 0, 0.5, 1]) {
+          const y = cy + frac * ampH;
+          ctx.beginPath();
+          ctx.moveTo(padX, y);
+          ctx.lineTo(width - padX, y);
+          ctx.stroke();
+        }
+
+        // Adaptive threshold line (#A5C9D8 dashed)
+        const thrY = cy - state.threshold * ampH;
+        ctx.strokeStyle = 'rgba(165, 201, 216, 0.55)';
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.moveTo(padX, thrY);
+        ctx.lineTo(width - padX, thrY);
+        ctx.stroke();
+        ctx.restore();
+
+        // 1px primary acoustic waveform
+        ctx.save();
+        ctx.strokeStyle = COLOR_PRIMARY;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        const spanW = width - padX * 2;
+        for (let i = 0; i < state.waveBuf.length; i++) {
+          const x = padX + (i / (state.waveBuf.length - 1)) * spanW;
+          const y = cy - state.waveBuf[i] * ampH;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Burnt Orange strike marker pins
+        ctx.save();
+        for (let i = 0; i < state.strikesVis.length; i++) {
+          const s = state.strikesVis[i];
+          const x = padX + s.t * spanW;
+          const y = cy - s.amp * ampH;
+          ctx.strokeStyle = `rgba(217, 78, 31, ${s.t.toFixed(2)})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x, cy);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+
+          ctx.fillStyle = `rgba(217, 78, 31, ${s.t.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function renderLog() {
+        const items = [
+          ...state.footLogs.slice(-10),
+          { fromFt: state.depthFt, toFt: state.depthFt + 1, blows: state.footBlows, alert: state.footBlows >= 120, current: true },
+        ];
+        const padX = Math.max(28, width * 0.12);
+        const startY = 58;
+        const availH = Math.max(120, height - 96);
+        const rowH = Math.min(28, availH / Math.max(4, items.length));
+        const maxBlows = Math.max(60, ...items.map((d) => d.blows));
+        const barMaxW = Math.max(80, width - padX * 2 - 120);
+
+        ctx.save();
+        ctx.font = `400 10px ${MONO_FONT}`;
+        ctx.textBaseline = 'middle';
+
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          const y = startY + i * rowH + rowH * 0.5;
+          const col = it.alert ? COLOR_ORANGE : it.current ? COLOR_ICE : COLOR_SLATE;
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = it.current ? COLOR_PRIMARY : 'rgba(230, 240, 245, 0.55)';
+          ctx.fillText(`${it.fromFt}'-${it.toFt}'`, padX, y);
+
+          const bx = padX + 64;
+          const bw = Math.max(2, (it.blows / maxBlows) * barMaxW);
+          ctx.fillStyle = col;
+          ctx.fillRect(bx, y - 4, bw, 8);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = it.alert ? COLOR_ORANGE : COLOR_PRIMARY;
+          ctx.fillText(`${it.blows} BPF`, width - padX, y);
+        }
+        ctx.restore();
+      }
+
+      // =======================================================================
+      // EVENTS & LOOP
+      // =======================================================================
+      function toggleMode() {
+        state.mode = state.mode === 'scope' ? 'log' : 'scope';
+        statusBar.classList.add('flash');
+        setTimeout(() => statusBar.classList.remove('flash'), 90);
+        updateHUD();
+      }
+
+      btnMic.addEventListener('click', toggleMic);
+      btnFile.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => handleAudioFile(e.target.files[0]));
+      btnStrike.addEventListener('click', () => recordStrike(0.78));
+      btnNextFt.addEventListener('click', advanceFoot);
+      btnCsv.addEventListener('click', exportCSV);
+      btnReset.addEventListener('click', resetSession);
+      statusBar.addEventListener('click', toggleMode);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'Enter') {
+          if (document.activeElement && document.activeElement.tagName === 'BUTTON') return;
+          e.preventDefault();
+          advanceFoot();
+        } else if (e.key === 'm' || e.key === 'M') {
+          toggleMode();
+        }
+      });
+
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        width = Math.max(1, rect.width);
+        height = Math.max(1, rect.height);
+        dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function frame(ts) {
+        const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+        lastTs = ts;
+        ctx.fillStyle = COLOR_BG;
+        ctx.fillRect(0, 0, width, height);
+        if (state.mode === 'scope') renderScope(dt);
+        else renderLog();
+        requestAnimationFrame(frame);
+      }
+
+      resize();
+      updateHUD();
+      window.addEventListener('resize', resize);
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

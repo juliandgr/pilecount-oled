@@ -29,6 +29,8 @@
       -moz-osx-font-smoothing: grayscale;
       user-select: none;
       -webkit-user-select: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .instrument-shell {
@@ -104,6 +106,7 @@
       background: #000000;
       z-index: 20;
       flex-wrap: wrap;
+      touch-action: manipulation;
     }
 
     .hw-btn {
@@ -123,6 +126,8 @@
       font-variant-numeric: tabular-nums;
       cursor: pointer;
       outline: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
       transition: background-color 80ms linear, color 80ms linear, border-color 80ms linear;
     }
 
@@ -205,6 +210,8 @@
       padding: 0 10px;
       cursor: pointer;
       outline: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
       transition: background-color 80ms linear;
     }
 
@@ -711,6 +718,12 @@
       btnCsv.addEventListener('click', exportCSV);
       btnReset.addEventListener('click', resetSession);
       statusBar.addEventListener('click', toggleMode);
+
+      // Lock double-tap and iOS gesture zoom so rapid field taps never zoom the screen
+      document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+      document.addEventListener('gesturestart', (e) => e.preventDefault());
+      document.addEventListener('gesturechange', (e) => e.preventDefault());
+      document.addEventListener('gestureend', (e) => e.preventDefault());
 
       window.addEventListener('keydown', (e) => {
         if (e.code === 'Space' || e.code === 'Enter') {

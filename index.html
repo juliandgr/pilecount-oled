@@ -564,6 +564,8 @@
         lastStrikeTs: 0,
         notice: '',
         noticeTimer: null,
+        logScroll: 0,
+        logFollowBottom: true,
       };
 
       let width = 0;
@@ -645,8 +647,10 @@
         });
         state.depthFt = toFt;
         state.footBlows = 0;
+        state.logFollowBottom = true;
         playLapChime();
-        showNotice(`logged ${fromFt}'->${toFt}' · ${state.footLogs[state.footLogs.length - 1].blows} blows`, 2000);
+        const loggedBlows = state.footLogs[state.footLogs.length - 1].blows;
+        showNotice(`logged ${fromFt}'->${toFt}' · ${loggedBlows} ${loggedBlows === 1 ? 'blow' : 'blows'}`, 2000);
       }
 
       function setMenuOpen(open) {
@@ -800,6 +804,8 @@
         state.footLogs = [];
         state.strikesVis = [];
         state.waveBuf.fill(0);
+        state.logScroll = 0;
+        state.logFollowBottom = true;
         setMenuOpen(false);
         showNotice(`reset to ${state.startDepthFt} ft`);
       }
@@ -899,39 +905,70 @@
 
       function renderLog() {
         const items = [
-          ...state.footLogs.slice(-10),
+          ...state.footLogs,
           { fromFt: state.depthFt, toFt: state.depthFt + 1, blows: state.footBlows, alert: state.footBlows >= 120, current: true },
         ];
-        const padX = Math.max(28, width * 0.12);
-        const startY = 58;
-        const availH = Math.max(120, height - 96);
-        const rowH = Math.min(28, availH / Math.max(4, items.length));
-        const maxBlows = Math.max(60, ...items.map((d) => d.blows));
-        const barMaxW = Math.max(80, width - padX * 2 - 120);
+        const padX = Math.max(18, Math.min(48, width * 0.08));
+        const startY = 48;
+        const bottomLimit = height - 34;
+        const availH = Math.max(100, bottomLimit - startY);
+        const rowH = 26;
+        const contentH = items.length * rowH;
+        const maxScroll = Math.max(0, contentH - availH);
+
+        if (state.logFollowBottom) {
+          state.logScroll = maxScroll;
+        } else {
+          state.logScroll = Math.max(0, Math.min(maxScroll, state.logScroll));
+        }
+
+        const maxBlows = Math.max(30, ...items.map((d) => d.blows));
+        const rightReserve = maxScroll > 0 ? 12 : 0;
+        const labelW = 60;
+        const valW = 60;
+        const barMaxW = Math.max(40, width - padX * 2 - labelW - valW - rightReserve);
 
         ctx.save();
-        ctx.font = `400 10px ${MONO_FONT}`;
+        ctx.beginPath();
+        ctx.rect(0, startY - 4, width, availH + 8);
+        ctx.clip();
+
+        ctx.font = `400 10.5px ${MONO_FONT}`;
         ctx.textBaseline = 'middle';
 
         for (let i = 0; i < items.length; i++) {
           const it = items[i];
-          const y = startY + i * rowH + rowH * 0.5;
+          const y = startY + i * rowH + rowH * 0.5 - state.logScroll;
+          if (y < startY - rowH || y > bottomLimit + rowH) continue;
+
           const col = it.alert ? COLOR_ORANGE : it.current ? COLOR_ICE : COLOR_SLATE;
 
           ctx.textAlign = 'left';
-          ctx.fillStyle = it.current ? COLOR_PRIMARY : 'rgba(230, 240, 245, 0.55)';
+          ctx.fillStyle = it.current ? COLOR_PRIMARY : 'rgba(230, 240, 245, 0.58)';
           ctx.fillText(`${it.fromFt}'-${it.toFt}'`, padX, y);
 
-          const bx = padX + 64;
+          const bx = padX + labelW;
           const bw = Math.max(2, (it.blows / maxBlows) * barMaxW);
           ctx.fillStyle = col;
           ctx.fillRect(bx, y - 4, bw, 8);
 
           ctx.textAlign = 'right';
-          ctx.fillStyle = it.alert ? COLOR_ORANGE : COLOR_PRIMARY;
-          ctx.fillText(`${it.blows} BPF`, width - padX, y);
+          ctx.fillStyle = it.alert ? COLOR_ORANGE : it.current ? COLOR_ICE : COLOR_PRIMARY;
+          ctx.fillText(`${it.blows} BPF`, width - padX - rightReserve, y);
         }
         ctx.restore();
+
+        // Subtle OLED scrollbar when logs exceed viewport height
+        if (maxScroll > 0) {
+          const trackX = width - padX + 4;
+          const trackH = availH;
+          const thumbH = Math.max(24, (availH / contentH) * trackH);
+          const thumbY = startY + (state.logScroll / maxScroll) * (trackH - thumbH);
+          ctx.fillStyle = 'rgba(230, 240, 245, 0.16)';
+          ctx.fillRect(trackX, startY, 1, trackH);
+          ctx.fillStyle = COLOR_ICE;
+          ctx.fillRect(trackX - 0.5, thumbY, 2, thumbH);
+        }
       }
 
       // =======================================================================
@@ -958,6 +995,42 @@
       btnCsv.addEventListener('click', () => { setMenuOpen(false); exportCSV(); });
       btnReset.addEventListener('click', resetSession);
       statusBar.addEventListener('click', () => { setMenuOpen(false); toggleMode(); });
+
+      // Smooth touch drag & wheel scroll inside M02:LOG view
+      let logDragY = null;
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state.mode !== 'log') return;
+        logDragY = e.clientY;
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (state.mode !== 'log' || logDragY === null) return;
+        const dy = logDragY - e.clientY;
+        logDragY = e.clientY;
+        state.logFollowBottom = false;
+        state.logScroll += dy;
+      });
+      function endLogDrag(e) {
+        if (logDragY === null) return;
+        logDragY = null;
+        if (e && canvas.hasPointerCapture(e.pointerId)) {
+          try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
+        const availH = Math.max(100, height - 82);
+        const maxScroll = Math.max(0, (state.footLogs.length + 1) * 26 - availH);
+        if (state.logScroll >= maxScroll - 8) state.logFollowBottom = true;
+      }
+      canvas.addEventListener('pointerup', endLogDrag);
+      canvas.addEventListener('pointercancel', endLogDrag);
+      canvas.addEventListener('wheel', (e) => {
+        if (state.mode !== 'log') return;
+        e.preventDefault();
+        state.logFollowBottom = false;
+        state.logScroll += e.deltaY * 0.6;
+        const availH = Math.max(100, height - 82);
+        const maxScroll = Math.max(0, (state.footLogs.length + 1) * 26 - availH);
+        if (state.logScroll >= maxScroll - 4) state.logFollowBottom = true;
+      }, { passive: false });
 
       document.addEventListener('click', (e) => {
         if (state.menuOpen && !hwMenu.contains(e.target) && !btnMenu.contains(e.target)) {
